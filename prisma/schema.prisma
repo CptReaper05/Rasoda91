@@ -1,0 +1,140 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  password    String
+  name        String
+  role        Role     @default(WAITER)
+  mobileNumber String?
+  address     String?  // Employee address
+  rank        String?  // For organizing staff hierarchy
+  isActive    Boolean  @default(true)
+  createdBy   String?  // ID of lead manager who created this user
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum Role {
+  LEAD_MANAGER
+  MANAGER
+  WAITER
+  CHEF
+}
+
+model MenuItem {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  imageUrl    String?
+  category    String
+  available   Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Table {
+  id           String        @id @default(cuid())
+  tableNumber  String        @unique
+  capacity     Int           @default(4)
+  isActive     Boolean       @default(true)
+  orders       Order[]
+  reservations Reservation[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderItems      OrderItem[]
+  status          OrderStatus @default(PENDING)
+  total           Float
+  tableId         String?
+  table           Table?      @relation(fields: [tableId], references: [id])
+  tableNumber     String      // For quick reference
+  customerName    String
+  customerPhone   String?     // To track customer sessions
+  sessionId       String?     // Unique ID for customer's dining session
+  isBilled        Boolean     @default(false)
+  assignedWaiterId String?    // Waiter who serves this order
+  assignedWaiterName String?  // For quick reference
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  @@index([tableNumber, customerName, sessionId])
+  @@index([sessionId])
+  @@index([status, assignedWaiterId])
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId String
+  quantity   Int
+  price      Float
+  createdAt  DateTime @default(now())
+}
+
+model Settings {
+  id                String   @id @default(cuid())
+  taxPercentage     Float    @default(0)      // e.g., 18 for 18%
+  serviceCharge     Float    @default(0)      // e.g., 10 for 10%
+  restaurantName    String   @default("Rasoda 91")
+  currency          String   @default("INR")
+  currencySymbol    String   @default("₹")
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+}
+
+model Reservation {
+  id            String            @id @default(cuid())
+  customerName  String
+  customerPhone String
+  customerEmail String?
+  date          DateTime
+  timeSlot      String            // e.g., "18:00-19:00"
+  partySize     Int
+  tableId       String?
+  table         Table?            @relation(fields: [tableId], references: [id])
+  tableNumber   String?           // Pre-assigned or suggested
+  status        ReservationStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([date, timeSlot])
+  @@index([customerPhone])
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
